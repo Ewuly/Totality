@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Totality</string>
+    <string name="accessibility_summary">Blocks apps during a session</string>
+    <string name="accessibility_description">During a Totality session, every app you haven\'t allowed is covered by a dark screen until the time is up. Totality only sees which app is in front, never what is on screen or what you type.</string>
+</resources>

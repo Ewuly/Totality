@@ -9,7 +9,7 @@ Une session lancée sur n'importe quel appareil coupe tous les autres jusqu'à l
 |---|---|---|
 | 1 | Firebase (connexion Google, session partagée, règles) + site web | ✅ |
 | 2 | App Mac (barre de menu) : écoute la session, écran noir ou apps masquées → [`mac/README.md`](mac/README.md) | ✅ écrite, à compiler |
-| 3 | App Android (APK) : écoute la session, bloque les apps | à faire |
+| 3 | App Android (APK) : écoute la session, écran noir sur toute app non autorisée → [`android/README.md`](android/README.md) | ✅ compilée et testée |
 | 4 | Blocage des sites sur Mac et Android | à faire |
 
 ```
@@ -18,6 +18,7 @@ firebase.json        config Firebase (hosting, émulateurs)
 tests/               tests de la logique de session et des règles
 web/                 site web (Vite + TypeScript, sans framework)
 mac/                 app Mac (SwiftUI, barre de menu) — voir mac/README.md
+android/             app Android (Kotlin, Compose, APK) — voir android/README.md
   src/session.ts     logique pure de session, à reproduire en Swift et Kotlin
   src/firebase.ts    connexion Google + lecture/écriture de la session
   src/eclipse.ts     le logo, dessiné en direct comme minuteur
