@@ -1,0 +1,41 @@
+/* Totality — Tailwind v4 theme. Use: @import './brand/css/theme.css'; after @import 'tailwindcss'; */
+@theme {
+  --color-brand-daylight: #EEEEEA;
+  --color-brand-daylight-50: #FEFEFD;
+  --color-brand-daylight-100: #FCFCFC;
+  --color-brand-daylight-200: #FAFAF8;
+  --color-brand-daylight-300: #F6F6F4;
+  --color-brand-daylight-400: #F2F2EF;
+  --color-brand-daylight-500: #EEEEEA;
+  --color-brand-daylight-600: #CDCDC9;
+  --color-brand-daylight-700: #A7A7A4;
+  --color-brand-daylight-800: #81817E;
+  --color-brand-daylight-900: #5A5A59;
+  --color-brand-penumbra: #2C2C30;
+  --color-brand-penumbra-50: #EEEEEE;
+  --color-brand-penumbra-100: #DDDDDE;
+  --color-brand-penumbra-200: #BBBBBD;
+  --color-brand-penumbra-300: #919193;
+  --color-brand-penumbra-400: #636366;
+  --color-brand-penumbra-500: #2C2C30;
+  --color-brand-penumbra-600: #262629;
+  --color-brand-penumbra-700: #1F1F22;
+  --color-brand-penumbra-800: #18181A;
+  --color-brand-penumbra-900: #111112;
+  --color-brand-halflight: #8D8D91;
+  --color-brand-halflight-50: #F6F6F6;
+  --color-brand-halflight-100: #EDEDED;
+  --color-brand-halflight-200: #DBDBDC;
+  --color-brand-halflight-300: #C4C4C6;
+  --color-brand-halflight-400: #ABABAE;
+  --color-brand-halflight-500: #8D8D91;
+  --color-brand-halflight-600: #79797D;
+  --color-brand-halflight-700: #636366;
+  --color-brand-halflight-800: #4C4C4E;
+  --color-brand-halflight-900: #363637;
+  --color-brand-umbra: #0E0E10;
+  --color-brand-corona: #FAFAF8;
+  --font-heading: 'Schibsted Grotesk', system-ui, sans-serif;
+  --font-body: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}

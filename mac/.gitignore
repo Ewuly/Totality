@@ -1,0 +1,7 @@
+Config.xcconfig
+Totality/GoogleService-Info.plist
+Totality.xcodeproj/
+Totality/Info.plist
+Totality/Totality.entitlements
+build/
+DerivedData/

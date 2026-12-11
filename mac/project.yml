@@ -1,0 +1,76 @@
+# Generate the Xcode project with:  brew install xcodegen && xcodegen
+name: Totality
+options:
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+packages:
+  Firebase:
+    url: https://github.com/firebase/firebase-ios-sdk
+    from: 13.3.0
+  GoogleSignIn:
+    url: https://github.com/google/GoogleSignIn-iOS
+    from: 10.1.0
+targets:
+  Totality:
+    type: application
+    platform: macOS
+    sources:
+      - path: Totality
+    info:
+      path: Totality/Info.plist
+      properties:
+        CFBundleDisplayName: Totality
+        CFBundleShortVersionString: "1.0"
+        CFBundleVersion: "1"
+        LSUIElement: true                      # menu bar app: no Dock icon
+        LSApplicationCategoryType: public.app-category.productivity
+        NSHumanReadableCopyright: ""
+        CFBundleURLTypes:
+          - CFBundleURLName: google-sign-in
+            CFBundleURLSchemes: ["$(GOOGLE_REVERSED_CLIENT_ID)"]
+    entitlements:
+      path: Totality/Totality.entitlements
+      properties:
+        # No App Sandbox: the app must be able to hide and quit other apps.
+        # Google Sign-In and Firebase Auth store credentials in this keychain group.
+        keychain-access-groups:
+          - "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)"
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TOTALITY_BUNDLE_ID)
+        PRODUCT_NAME: Totality
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_HARDENED_RUNTIME: YES
+        SWIFT_VERSION: "5.0"
+        COMBINE_HIDPI_IMAGES: YES
+    dependencies:
+      - package: Firebase
+        product: FirebaseCore
+      - package: Firebase
+        product: FirebaseAuth
+      - package: Firebase
+        product: FirebaseFirestore
+      - package: GoogleSignIn
+        product: GoogleSignIn
+  TotalityTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: TotalityTests
+      - path: Totality/Session.swift   # pure logic, tested without Firebase
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(TOTALITY_BUNDLE_ID).tests
+        SWIFT_VERSION: "5.0"
+schemes:
+  Totality:
+    build:
+      targets:
+        Totality: all
+        TotalityTests: [test]
+    test:
+      targets: [TotalityTests]

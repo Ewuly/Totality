@@ -1,0 +1,99 @@
+rules_version = '2';
+
+// Totality — one document per user: users/{uid}
+//
+// {
+//   session: {                 // the current (or last) session
+//     startedAt:   timestamp,  // server time, set with serverTimestamp()
+//     durationMin: int,        // 1..480
+//     startedFrom: "web" | "mac" | "android",
+//     endedAt:     timestamp | null   // set only when ended early
+//   },
+//   allow: {                   // what stays usable during a session
+//     domains:        [string],  // e.g. "docs.google.com"
+//     androidPackages:[string],  // e.g. "com.google.android.dialer"
+//     macBundleIds:   [string]   // e.g. "com.apple.Notes"
+//   }
+// }
+//
+// A session is active while endedAt == null and now < startedAt + durationMin.
+// While a session is active, the only write allowed is "end early".
+// Nothing else (allow-list, duration, a fresh shorter session) can change.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && validDoc(request.resource.data)
+        && (!('session' in request.resource.data) || isFreshSession(request.resource.data));
+      allow update: if isOwner(uid)
+        && validDoc(request.resource.data)
+        && (activeNow(resource.data)
+              ? isEndEarly()
+              : (isFreshSession(request.resource.data) || sessionUntouched()));
+      allow delete: if isOwner(uid) && !activeNow(resource.data);
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    // ---- shape -------------------------------------------------------------
+
+    function validDoc(d) {
+      return d.keys().hasOnly(['session', 'allow'])
+        && (!('session' in d) || validSession(d.session))
+        && (!('allow' in d) || validAllow(d.allow));
+    }
+
+    function validSession(s) {
+      return s is map
+        && s.keys().hasOnly(['startedAt', 'durationMin', 'startedFrom', 'endedAt'])
+        && s.keys().hasAll(['startedAt', 'durationMin', 'startedFrom', 'endedAt'])
+        && s.startedAt is timestamp
+        && s.durationMin is int && s.durationMin >= 1 && s.durationMin <= 480
+        && s.startedFrom in ['web', 'mac', 'android']
+        && (s.endedAt == null || s.endedAt is timestamp);
+    }
+
+    function validAllow(a) {
+      return a is map
+        && a.keys().hasOnly(['domains', 'androidPackages', 'macBundleIds'])
+        && (!('domains' in a) || (a.domains is list && a.domains.size() <= 200))
+        && (!('androidPackages' in a) || (a.androidPackages is list && a.androidPackages.size() <= 200))
+        && (!('macBundleIds' in a) || (a.macBundleIds is list && a.macBundleIds.size() <= 200));
+    }
+
+    // ---- state -------------------------------------------------------------
+
+    function activeNow(d) {
+      return 'session' in d
+        && d.session.endedAt == null
+        && request.time < d.session.startedAt + duration.value(d.session.durationMin, 'm');
+    }
+
+    // A new session must be stamped with the server's clock, not the device's.
+    function isFreshSession(d) {
+      return 'session' in d
+        && d.session.startedAt == request.time
+        && d.session.endedAt == null;
+    }
+
+    function sessionUntouched() {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(['session']);
+    }
+
+    // During a session: only endedAt may change, and only to "now".
+    function isEndEarly() {
+      let before = resource.data.session;
+      let after = request.resource.data.session;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['session'])
+        && after.startedAt == before.startedAt
+        && after.durationMin == before.durationMin
+        && after.startedFrom == before.startedFrom
+        && after.endedAt == request.time;
+    }
+  }
+}

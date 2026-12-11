@@ -1,0 +1,16 @@
+{
+  "name": "totality",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run tests/session.test.ts tests/eclipse.test.ts && firebase emulators:exec --only firestore --project demo-totality \"vitest run tests/rules.test.ts\"",
+    "emulators": "firebase emulators:start --project demo-totality",
+    "deploy": "npm --prefix web run build && firebase deploy --only hosting,firestore"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
+    "firebase": "^13.5.0",
+    "firebase-tools": "^15.39.0",
+    "vitest": "^5.1.2"
+  }
+}

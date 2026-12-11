@@ -1,0 +1,10 @@
+// Copy to Config.xcconfig and fill in. Config.xcconfig is git-ignored.
+
+// Xcode > Settings > Accounts > your Apple ID > Team ID (a free "Personal Team" works)
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Must match the Apple app you add in the Firebase console
+TOTALITY_BUNDLE_ID = com.yourname.totality
+
+// REVERSED_CLIENT_ID from GoogleService-Info.plist
+GOOGLE_REVERSED_CLIENT_ID = com.googleusercontent.apps.000000000000-xxxxxxxxxxxxxxxx
