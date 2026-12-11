@@ -63,9 +63,16 @@ struct MenuContent: View {
     }
 
     private var scopeNote: String {
-        let n = model.allowedMacApps.count
-        let plural = n == 1 ? "" : "s"
-        return model.coversScreens ? "This Mac goes fully dark." : "Only your \(n) allowed app\(plural) stay usable."
+        if model.coversScreens { return "This Mac goes fully dark." }
+        let apps = model.allowedMacApps.count
+        let sites = model.allowedDomains.count
+        let appsText = "\(apps) app\(apps == 1 ? "" : "s")"
+        let sitesText = "\(sites) site\(sites == 1 ? "" : "s")"
+        switch (apps, sites) {
+        case (_, 0): return "Only your \(appsText) stay usable. No websites."
+        case (0, _): return "Only your \(sitesText) stay open, in your browser."
+        default: return "Only your \(appsText) and \(sitesText) stay usable."
+        }
     }
 }
 
@@ -147,7 +154,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Allowed on this Mac during a session").font(.headline)
                 Text(model.coversScreens
-                     ? "Nothing yet: the whole Mac goes dark. Add an app to keep it usable instead."
+                     ? "Nothing yet: the whole Mac goes dark. Add an app or a site to keep it usable instead."
                      : "Everything else is hidden or quit. Finder and FaceTime always stay.")
                     .font(.callout)
                     .foregroundStyle(.secondary)
@@ -164,9 +171,12 @@ struct SettingsView: View {
                 }
                 Button("Add an app…") { pickApp() }
                     .disabled(model.state.isActive)
-                if model.state.isActive {
-                    Text("Locked until the session ends.").font(.footnote).foregroundStyle(.secondary)
-                }
+            }
+
+            AllowedSitesSection(model: model)
+
+            if model.state.isActive {
+                Text("Locked until the session ends.").font(.footnote).foregroundStyle(.secondary)
             }
 
             Toggle("Open Totality at login", isOn: Binding(
@@ -194,6 +204,58 @@ struct SettingsView: View {
         panel.prompt = "Allow"
         if panel.runModal() == .OK, let url = panel.url {
             model.allowApp(at: url)
+        }
+    }
+}
+
+/// The sites browsers may still open during a session (allow.domains, shared with the phone and the web).
+struct AllowedSitesSection: View {
+    @ObservedObject var model: AppModel
+    @State private var draft = ""
+    @State private var invalid = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Allowed sites").font(.headline)
+            Text("During a session, browsers only open these sites. "
+                 + "Firefox and other browsers Totality can't check stay blocked.")
+                .font(.callout)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+
+            ForEach(model.allowedDomains, id: \.self) { domain in
+                HStack {
+                    Image(systemName: "globe").foregroundStyle(.secondary)
+                    Text(domain)
+                    Spacer()
+                    Button("Remove") { model.disallowSite(domain) }
+                        .buttonStyle(.link)
+                        .disabled(model.state.isActive)
+                }
+            }
+
+            HStack {
+                TextField("docs.google.com", text: $draft)
+                    .textFieldStyle(.roundedBorder)
+                    .onSubmit(add)
+                    .onChange(of: draft) { _ in invalid = false }
+                Button("Add", action: add)
+                    .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+            .disabled(model.state.isActive)
+
+            if invalid {
+                Text("That isn't a website address.").font(.footnote).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private func add() {
+        guard !model.state.isActive, !draft.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        if model.allowSite(draft) {
+            draft = ""
+        } else {
+            invalid = true
         }
     }
 }

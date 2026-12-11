@@ -4,7 +4,8 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- The allow-list picker lists every app that has a launcher icon. -->
+    <!-- The allow-list picker lists every app that has a launcher icon;
+         browsers (apps that open web links) follow the sites list instead. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
@@ -12,6 +13,11 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.DIAL" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <category android:name="android.intent.category.BROWSABLE" />
+            <data android:scheme="https" />
         </intent>
     </queries>
 

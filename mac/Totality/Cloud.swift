@@ -5,12 +5,13 @@ import FirebaseFirestore
 import GoogleSignIn
 
 /// Everything that talks to Firebase. Same document and fields as the website:
-/// users/{uid} { session: {...}, allow: { macBundleIds: [...] } }  — see firestore.rules.
+/// users/{uid} { session: {...}, allow: { macBundleIds: [...], domains: [...] } }  — see firestore.rules.
 @MainActor
 final class Cloud {
     struct Snapshot {
         var session: Session?
         var allowedMacApps: [String]
+        var allowedDomains: [String]
     }
 
     enum CloudError: LocalizedError {
@@ -36,6 +37,9 @@ final class Cloud {
         if FirebaseApp.app() == nil { FirebaseApp.configure() }
         return FirebaseApp.app()?.options.clientID != nil
     }
+
+    /// The Firebase project, which also names the website: https://<projectID>.web.app
+    static var projectID: String? { FirebaseApp.app()?.options.projectID }
 
     // MARK: Auth
 
@@ -82,8 +86,10 @@ final class Cloud {
             // .estimate fills a pending serverTimestamp() with the local clock,
             // so a session started here shows up instantly.
             let data = snap?.data(with: .estimate) ?? [:]
+            let allow = data["allow"] as? [String: Any] ?? [:]
             onChange(Snapshot(session: Self.parseSession(data["session"]),
-                              allowedMacApps: Self.parseAllowed(data["allow"])))
+                              allowedMacApps: allow["macBundleIds"] as? [String] ?? [],
+                              allowedDomains: allow["domains"] as? [String] ?? []))
         }
     }
 
@@ -112,6 +118,11 @@ final class Cloud {
         try await userDoc(uid).setData(["allow": ["macBundleIds": bundleIDs]], merge: true)
     }
 
+    /// Same: only between sessions.
+    func setAllowedDomains(uid: String, domains: [String]) async throws {
+        try await userDoc(uid).setData(["allow": ["domains": domains]], merge: true)
+    }
+
     // MARK: Parsing
 
     private static func parseSession(_ raw: Any?) -> Session? {
@@ -125,9 +136,5 @@ final class Cloud {
             startedFrom: m["startedFrom"] as? String ?? "web",
             endedAt: (m["endedAt"] as? Timestamp)?.dateValue()
         )
-    }
-
-    private static func parseAllowed(_ raw: Any?) -> [String] {
-        (raw as? [String: Any])?["macBundleIds"] as? [String] ?? []
     }
 }

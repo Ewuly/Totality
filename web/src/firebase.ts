@@ -50,28 +50,41 @@ if (import.meta.env.DEV && useEmulators) {
 
 const userRef = (uid: string) => doc(db, 'users', uid);
 
-/** Live view of the user's current session (null if none yet). */
-export function watchSession(
-  uid: string,
-  onChange: (s: Session | null) => void,
-  onError: (e: Error) => void,
-): () => void {
+export interface UserDoc {
+  session: Session | null;
+  /** Sites that stay reachable during a session (allow.domains). */
+  domains: string[];
+}
+
+/** Live view of the user's document: current session and allowed sites. */
+export function watchUser(uid: string, onChange: (d: UserDoc) => void, onError: (e: Error) => void): () => void {
   return onSnapshot(
     userRef(uid),
     (snap) => {
       // "estimate" fills a pending serverTimestamp() with the local clock,
       // so the countdown starts instantly instead of waiting for the server.
-      const raw = snap.data({ serverTimestamps: 'estimate' })?.session;
-      if (!raw) return onChange(null);
+      const data = snap.data({ serverTimestamps: 'estimate' });
+      const raw = data?.session;
+      const domains = data?.allow?.domains;
       onChange({
-        startedAt: (raw.startedAt as Timestamp).toDate(),
-        durationMin: raw.durationMin,
-        startedFrom: raw.startedFrom,
-        endedAt: raw.endedAt ? (raw.endedAt as Timestamp).toDate() : null,
+        session: raw
+          ? {
+              startedAt: (raw.startedAt as Timestamp).toDate(),
+              durationMin: raw.durationMin,
+              startedFrom: raw.startedFrom,
+              endedAt: raw.endedAt ? (raw.endedAt as Timestamp).toDate() : null,
+            }
+          : null,
+        domains: Array.isArray(domains) ? domains.filter((d): d is string => typeof d === 'string') : [],
       });
     },
     onError,
   );
+}
+
+/** Only accepted between sessions: the rules lock the allow-list during one. */
+export function setAllowedDomains(uid: string, domains: string[]) {
+  return setDoc(userRef(uid), { allow: { domains } }, { merge: true });
 }
 
 export function startSession(uid: string, durationMin: number) {

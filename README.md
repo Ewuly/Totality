@@ -10,7 +10,7 @@ Une session lancée sur n'importe quel appareil coupe tous les autres jusqu'à l
 | 1 | Firebase (connexion Google, session partagée, règles) + site web | ✅ |
 | 2 | App Mac (barre de menu) : écoute la session, écran noir ou apps masquées → [`mac/README.md`](mac/README.md) | ✅ écrite, à compiler |
 | 3 | App Android (APK) : écoute la session, écran noir sur toute app non autorisée → [`android/README.md`](android/README.md) | ✅ compilée et testée |
-| 4 | Blocage des sites sur Mac et Android | à faire |
+| 4 | Sites web : pendant une session, les navigateurs n'ouvrent que les sites de ta liste (Mac, Android, page « bloqué » sur le site) | ✅ Android compilé, Mac écrit, à compiler |
 
 ```
 firestore.rules      règles de sécurité : le cœur de la synchro, testées
@@ -20,6 +20,7 @@ web/                 site web (Vite + TypeScript, sans framework)
 mac/                 app Mac (SwiftUI, barre de menu) — voir mac/README.md
 android/             app Android (Kotlin, Compose, APK) — voir android/README.md
   src/session.ts     logique pure de session, à reproduire en Swift et Kotlin
+  src/sites.ts       règle des sites autorisés (même logique en Swift et Kotlin)
   src/firebase.ts    connexion Google + lecture/écriture de la session
   src/eclipse.ts     le logo, dessiné en direct comme minuteur
   src/main.ts        interface
@@ -78,6 +79,13 @@ Un document par utilisateur : `users/{uid}`
   }
 }
 ```
+
+**Sites pendant une session** : un navigateur n'ouvre que les sites de `allow.domains`
+(un domaine autorise aussi ses sous-domaines : `google.com` couvre `docs.google.com`).
+Liste vide = pas de web du tout. Les onglets interdits sont envoyés vers `/blocked` sur ton site,
+qui doit donc être en ligne (`npm run deploy`). La liste se règle sur le site, le Mac ou le téléphone,
+uniquement entre deux sessions. Le filtrage regarde l'adresse de la page, pas le DNS : un site autorisé
+peut charger ses images et scripts depuis d'autres domaines sans casser.
 
 **Session active** = `endedAt == null` et `maintenant < startedAt + durationMin`.
 Chaque appareil écoute ce document en temps réel et calcule l'état lui-même

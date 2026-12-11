@@ -31,6 +31,8 @@ object Store {
         val email: String? = null,
         val session: Session? = null,
         val allowedPackages: List<String> = emptyList(),
+        /** Sites that stay reachable during a session (allow.domains). */
+        val domains: List<String> = emptyList(),
         val error: String? = null,
     )
 
@@ -66,7 +68,11 @@ object Store {
                 return@addSnapshotListener
             }
             _state.update {
-                it.copy(session = snap?.let(::parseSession), allowedPackages = snap?.let(::parseAllowed).orEmpty())
+                it.copy(
+                    session = snap?.let(::parseSession),
+                    allowedPackages = snap?.let { d -> parseList(d, "allow.androidPackages") }.orEmpty(),
+                    domains = snap?.let { d -> parseList(d, "allow.domains") }.orEmpty(),
+                )
             }
         }
     }
@@ -127,6 +133,17 @@ object Store {
             .addOnFailureListener(::report)
     }
 
+    /** Same lock as the app list: only between sessions. */
+    fun setDomains(domains: List<String>) {
+        val uid = _state.value.uid ?: return
+        if (isActive()) return
+        userDoc(uid).set(mapOf("allow" to mapOf("domains" to Sites.cleanDomains(domains))), SetOptions.merge())
+            .addOnFailureListener(::report)
+    }
+
+    /** Project id, for the block page on this project's website. */
+    val projectId: String? get() = runCatching { com.google.firebase.FirebaseApp.getInstance().options.projectId }.getOrNull()
+
     fun clearError() = _state.update { it.copy(error = null) }
 
     private fun report(e: Exception) {
@@ -150,6 +167,6 @@ object Store {
         )
     }
 
-    private fun parseAllowed(snap: DocumentSnapshot): List<String> =
-        (snap.get("allow.androidPackages") as? List<*>)?.filterIsInstance<String>().orEmpty()
+    private fun parseList(snap: DocumentSnapshot, field: String): List<String> =
+        (snap.get(field) as? List<*>)?.filterIsInstance<String>().orEmpty()
 }

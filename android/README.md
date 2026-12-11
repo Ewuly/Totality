@@ -15,8 +15,18 @@ l'éclipse, le temps restant, et les quelques apps encore permises.
 
 **Toujours utilisables** : le téléphone (bouton « Phone » sur l'écran noir), les appels d'urgence, le clavier,
 le volet de notifications et les dialogues système.
-**Ta liste** : « Still on during a session » sur l'écran d'accueil de l'app. Par exemple Maps ou une app de musique.
-Cette liste ne se modifie qu'entre deux sessions (les règles Firestore l'interdisent pendant).
+**Ta liste** : « Still on during a session » sur l'écran d'accueil de l'app : quelques apps (Maps, musique…)
+et des sites. Elle ne se modifie qu'entre deux sessions (les règles Firestore l'interdisent pendant).
+
+### Sites web
+
+- **Pas de site dans ta liste** : tous les navigateurs sont bloqués comme les autres apps. Pas de web.
+- **Des sites dans ta liste** : Chrome (et Beta/Dev/Canary), Samsung Internet, Firefox, Edge, Brave, Vivaldi, Kiwi,
+  DuckDuckGo et Opera restent ouverts, mais Totality lit leur barre d'adresse. Un site interdit est remplacé
+  aussitôt par la page « Not now. » de ton site (`https://<ton-projet>.web.app/blocked`).
+  Les sites autorisés s'affichent aussi en boutons sur l'écran noir.
+- **Les autres navigateurs** (ceux que Totality ne sait pas lire) restent bloqués pendant les sessions.
+- Les navigateurs n'apparaissent pas dans la liste d'apps : ils suivent la liste de sites.
 
 Les Réglages d'Android sont bloqués eux aussi : on ne peut pas couper Totality en cours de session.
 
@@ -89,8 +99,12 @@ et reçoit les sessions lancées ailleurs sans notification push.
 
 ## Ce que voit l'accessibilité
 
-Uniquement **le nom de l'app au premier plan** (`typeWindowStateChanged`, sans accès au contenu des fenêtres :
-`canRetrieveWindowContent="false"`). Totality ne lit ni l'écran ni ce que tu tapes.
+- **Le nom de l'app au premier plan**, pour savoir quoi recouvrir.
+- **Dans les navigateurs de la liste ci-dessus, et seulement pendant une session : le texte de la barre d'adresse**,
+  pour vérifier le site. Rien d'autre n'est lu (la recherche se fait par identifiant de vue, voir `Browsers.kt`),
+  et rien ne quitte le téléphone : la vérification est locale.
+
+Totality ne lit pas le contenu des pages ni ce que tu tapes (la barre d'adresse est ignorée pendant la saisie).
 
 ## Tests
 
@@ -98,12 +112,17 @@ Uniquement **le nom de l'app au premier plan** (`typeWindowStateChanged`, sans a
 ./gradlew testDebugUnitTest
 ```
 
-Lance `SessionTest`, qui contient les mêmes cas que les tests de la logique de session du site et du Mac.
+Lance `SessionTest` et `SitesTest`, avec les mêmes cas que les tests du site et du Mac.
 
 ## Limites connues (v1)
 
-- **Les sites web** ne sont pas filtrés à part (prévu à l'étape 4). Les navigateurs sont bloqués comme les
-  autres apps ; si tu en autorises un, tous les sites y restent accessibles.
+- **Mises à jour des navigateurs** : la barre d'adresse est trouvée par son identifiant interne. Si une mise à jour
+  le change, le filtrage de ce navigateur s'arrête sans prévenir jusqu'à une mise à jour de `Browsers.kt`.
+- **Recherche Google dans Chrome** : quand Chrome affiche les mots cherchés au lieu de l'adresse, la page de résultats
+  n'est pas bloquée. Cliquer un résultat interdit l'est.
+- **Un onglet interdit déjà ouvert** reste dans la liste des onglets ; il est renvoyé vers la page « Not now. » dès qu'on y revient.
+- **Le site doit être en ligne** pour la page « Not now. » (`npm run deploy`). Sinon les onglets interdits arrivent
+  sur une page d'erreur de Firebase : ils restent bloqués, mais c'est moins joli.
 - **Les notifications** des apps bloquées s'affichent encore. Toucher une notification ouvre l'app,
   qui est aussitôt recouverte.
 - **Délai** : une session lancée depuis un autre appareil pendant que le téléphone dort (Doze)
@@ -117,7 +136,9 @@ app/src/main/java/app/totality/
   Session.kt              logique pure, identique à web/src/session.ts
   Store.kt                Firebase : connexion Google, écoute et écriture de la session
   Policy.kt               ce qui reste utilisable pendant une session
-  BlockerService.kt       service d'accessibilité : recouvre l'app au premier plan
+  BlockerService.kt       service d'accessibilité : recouvre l'app au premier plan, vérifie le site
+  Sites.kt                règle des sites autorisés, identique à web/src/sites.ts
+  Browsers.kt             navigateurs filtrables et leur barre d'adresse
   DarkActivity.kt         l'écran noir lancé par le service
   MainActivity.kt         l'app : connexion, activation, accueil, liste blanche
   ui/                     écrans Compose, l'éclipse dessinée en direct, couleurs et polices de la marque

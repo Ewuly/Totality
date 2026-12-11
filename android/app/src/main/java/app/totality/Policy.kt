@@ -21,10 +21,16 @@ object Policy {
         "com.google.android.gms", // account and Play services dialogs
     )
 
-    fun allowedPackages(context: Context, userAllowed: Collection<String>): Set<String> = buildSet {
+    /**
+     * Browsers don't follow the app list: with allowed sites, the browsers Totality can
+     * check are on (and filtered site by site); every other browser stays off.
+     */
+    fun allowedPackages(context: Context, userAllowed: Collection<String>, domains: Collection<String>): Set<String> = buildSet {
+        val browsers = Browsers.installed(context)
         add(context.packageName)
         addAll(system)
-        addAll(userAllowed)
+        addAll(userAllowed - browsers)
+        if (domains.isNotEmpty()) addAll(browsers.filter(Browsers::isSupported))
         dialerPackage(context)?.let(::add)
         addAll(inputMethods(context))
     }

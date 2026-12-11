@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "vitest run tests/session.test.ts tests/eclipse.test.ts && firebase emulators:exec --only firestore --project demo-totality \"vitest run tests/rules.test.ts\"",
+    "test": "vitest run tests/session.test.ts tests/eclipse.test.ts tests/sites.test.ts && firebase emulators:exec --only firestore --project demo-totality \"vitest run tests/rules.test.ts\"",
     "emulators": "firebase emulators:start --project demo-totality",
     "deploy": "npm --prefix web run build && firebase deploy --only hosting,firestore"
   },

@@ -95,7 +95,7 @@ private fun App(activity: ComponentActivity) {
                 },
             )
 
-            state is SessionState.Active -> DarkScreen(state, snap.allowedPackages, snap.error, onEndEarly = Store::endEarly)
+            state is SessionState.Active -> DarkScreen(state, snap.allowedPackages, snap.domains, snap.error, onEndEarly = Store::endEarly)
 
             !serviceOn -> SetupScreen(
                 onOpenAccessibility = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
@@ -110,9 +110,11 @@ private fun App(activity: ComponentActivity) {
             editingAllowList -> {
                 BackHandler { editingAllowList = false }
                 AllowListScreen(
-                    initial = snap.allowedPackages.toSet(),
-                    onSave = {
-                        Store.setAllowed(it.sorted())
+                    initialApps = snap.allowedPackages.toSet(),
+                    initialDomains = snap.domains,
+                    onSave = { apps, domains ->
+                        Store.setAllowed(apps.sorted())
+                        Store.setDomains(domains)
                         editingAllowList = false
                     },
                     onCancel = { editingAllowList = false },
@@ -122,6 +124,7 @@ private fun App(activity: ComponentActivity) {
             else -> IdleScreen(
                 email = snap.email,
                 allowedCount = snap.allowedPackages.size,
+                siteCount = snap.domains.size,
                 error = snap.error,
                 onStart = Store::start,
                 onEditAllowList = { editingAllowList = true },

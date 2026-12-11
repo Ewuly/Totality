@@ -16,7 +16,8 @@
   color-scheme: light;
 }
 
-body[data-view='active'] {
+body[data-view='active'],
+body[data-view='blocked'] {
   --bg: var(--umbra);
   --fg: var(--corona);
   --muted: var(--halflight);
@@ -128,6 +129,42 @@ button:disabled { cursor: not-allowed; opacity: 0.45; }
 .chip input::-webkit-inner-spin-button { -webkit-appearance: none; }
 .chip input:focus { outline: none; }
 .chip:focus-within { outline: 2px solid var(--fg); outline-offset: 3px; }
+
+/* ---- allowed sites */
+.sites {
+  width: min(100%, 34rem);
+  margin: 0 auto;
+  padding: 0 1.5rem 3rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  text-align: center;
+  align-items: center;
+}
+.sites h2 { font: 800 1.15rem/1.2 var(--font-heading); letter-spacing: -0.02em; margin: 0; }
+.site-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; }
+.chip.site { border-width: 1px; padding: 0.35rem 0.4rem 0.35rem 0.9rem; font-weight: 400; }
+.chip.site .remove {
+  border: 0; background: none; padding: 0 0.4rem; font-size: 1.1rem; line-height: 1; color: var(--muted);
+}
+.chip.site .remove:hover { color: var(--fg); }
+.site-list .empty { min-height: 0; }
+.site-add { display: flex; gap: 0.5rem; width: 100%; max-width: 24rem; }
+.site-add input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--fg);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  padding: 0.55rem 1rem;
+}
+.site-add .chip { border-width: 1px; }
+.links a { color: var(--fg); text-underline-offset: 3px; }
+
+/* ---- block page */
+.blocked .lead strong { font-weight: 600; }
 
 /* ---- session: every screen goes dark */
 .session { gap: 1.25rem; }

@@ -29,6 +29,8 @@ targets:
         LSUIElement: true                      # menu bar app: no Dock icon
         LSApplicationCategoryType: public.app-category.productivity
         NSHumanReadableCopyright: ""
+        # Shown by macOS the first time Totality asks a browser for its tabs.
+        NSAppleEventsUsageDescription: "During a session, Totality checks which website each browser tab shows and sends the ones you haven't allowed to a blocked page."
         CFBundleURLTypes:
           - CFBundleURLName: google-sign-in
             CFBundleURLSchemes: ["$(GOOGLE_REVERSED_CLIENT_ID)"]
@@ -39,6 +41,8 @@ targets:
         # Google Sign-In and Firebase Auth store credentials in this keychain group.
         keychain-access-groups:
           - "$(AppIdentifierPrefix)$(PRODUCT_BUNDLE_IDENTIFIER)"
+        # Hardened runtime: needed to send Apple Events (read and redirect browser tabs).
+        com.apple.security.automation.apple-events: true
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TOTALITY_BUNDLE_ID)
@@ -62,6 +66,7 @@ targets:
     sources:
       - path: TotalityTests
       - path: Totality/Session.swift   # pure logic, tested without Firebase
+      - path: Totality/Sites.swift
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(TOTALITY_BUNDLE_ID).tests

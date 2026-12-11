@@ -1,6 +1,7 @@
 import './style.css';
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { auth, endSessionEarly, googleProvider, isConfigured, startSession, watchSession } from './firebase';
+import { auth, endSessionEarly, googleProvider, isConfigured, setAllowedDomains, startSession, watchUser } from './firebase';
+import { cleanDomains, normalizeDomain } from './sites';
 import { LOGO_FRACTION, eclipseSvg, liveEclipseSvg, ringPath } from './eclipse';
 import {
   PRESETS,
@@ -15,10 +16,15 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 
 let user: User | null = null;
 let session: Session | null = null;
+let domains: string[] = [];
 let chosen = 50;
 let unwatch: (() => void) | null = null;
 let ticker: number | undefined;
-let view: 'setup' | 'signed-out' | 'idle' | 'active' | null = null;
+let view: 'setup' | 'signed-out' | 'idle' | 'active' | 'blocked' | null = null;
+
+/** Browsers are sent to /blocked?site=… when a tab opens a site that is off. */
+const blockedSite = location.pathname === '/blocked' ? new URLSearchParams(location.search).get('site') : null;
+const isBlockPage = location.pathname === '/blocked';
 
 const INK = 'var(--umbra)';
 const CORONA = 'var(--corona)';
@@ -28,11 +34,12 @@ const TRACK = 'var(--penumbra)';
 
 function logo(): string {
   return `<a class="logo" href="/" aria-label="Totality">
-    ${eclipseSvg({ fraction: LOGO_FRACTION, ink: INK, label: '' })}<span>totality</span></a>`;
+    ${eclipseSvg({ fraction: LOGO_FRACTION, ink: 'currentColor', label: '' })}<span>totality</span></a>`;
 }
 
 function render() {
   if (!isConfigured) return show('setup', setupView);
+  if (isBlockPage) return show('blocked', blockedView);
   if (!user) return show('signed-out', signedOutView);
   const st = sessionState(session);
   if (st.kind === 'active') return show('active', activeView);
@@ -85,7 +92,60 @@ function idleView(): string {
       <button class="primary big" data-action="start"></button>
       <p class="muted" data-back></p>
       <p class="error" role="alert"></p>
-    </main>`;
+    </main>
+    <section class="sites" aria-labelledby="sites-title">
+      <h2 id="sites-title">Sites during a session</h2>
+      <p class="muted">Browsers only open these. Leave it empty for no web at all.</p>
+      <ul class="site-list" data-sites></ul>
+      <form class="site-add" data-site-form>
+        <input type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="docs.google.com"
+          aria-label="Add a site" data-site-input />
+        <button class="chip" type="submit">Add</button>
+      </form>
+    </section>`;
+}
+
+function blockedView(): string {
+  const site = blockedSite ? normalizeDomain(blockedSite) ?? blockedSite : 'This site';
+  return `<main class="center blocked">
+    ${logo()}
+    <h1>Not now.</h1>
+    <p class="lead"><strong>${escapeHtml(site)}</strong> is off until your session ends.</p>
+    <p class="muted" data-until></p>
+    <ul class="site-list links" data-sites></ul>
+  </main>`;
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
+/** The allowed sites: removable chips on the home view, plain links on the block page. */
+function renderSites() {
+  const list = app.querySelector<HTMLUListElement>('[data-sites]');
+  if (!list) return;
+  if (view === 'blocked') {
+    list.innerHTML = domains
+      .map((d) => `<li><a href="https://${escapeHtml(d)}/">${escapeHtml(d)}</a></li>`)
+      .join('');
+    return;
+  }
+  list.innerHTML = domains.length
+    ? domains
+        .map(
+          (d) => `<li class="chip site">${escapeHtml(d)}<button type="button" class="remove" data-remove="${escapeHtml(d)}"
+            aria-label="Remove ${escapeHtml(d)}">×</button></li>`,
+        )
+        .join('')
+    : '<li class="muted empty">No sites. The web is off during a session.</li>';
+  list.querySelectorAll<HTMLButtonElement>('[data-remove]').forEach((b) =>
+    b.addEventListener('click', () => saveDomains(domains.filter((d) => d !== b.dataset.remove))),
+  );
+}
+
+function saveDomains(next: string[]) {
+  if (!user) return;
+  setAllowedDomains(user.uid, cleanDomains(next)).catch(showError);
 }
 
 function activeView(): string {
@@ -101,6 +161,17 @@ function activeView(): string {
 /** Per-second updates without rebuilding the DOM. */
 function tick() {
   const st = sessionState(session);
+  if (view === 'blocked') {
+    setText(
+      '[data-until]',
+      st.kind === 'active'
+        ? `Back at ${formatClock(st.endsAt)}.${domains.length ? ' Still on:' : ''}`
+        : user
+          ? 'Your session is over. You can go back to this page.'
+          : '',
+    );
+    return;
+  }
   if (view === 'active' && st.kind !== 'active') return render();
   if (view !== 'active' && st.kind === 'active' && user) return render();
 
@@ -173,6 +244,17 @@ function bind() {
 
   const hold = app.querySelector<HTMLButtonElement>('[data-action="end"]');
   if (hold) bindHold(hold);
+
+  app.querySelector<HTMLFormElement>('[data-site-form]')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const input = app.querySelector<HTMLInputElement>('[data-site-input]')!;
+    const d = normalizeDomain(input.value);
+    if (!d) return setText('.error', `"${input.value.trim()}" isn't a site. Try something like docs.google.com.`);
+    setText('.error', '');
+    input.value = '';
+    saveDomains([...domains, d]);
+  });
+  renderSites();
 }
 
 /** Ending early takes a deliberate 3-second press: friction, not a wall. */
@@ -210,12 +292,15 @@ onAuthStateChanged(auth, (u) => {
   unwatch?.();
   unwatch = null;
   session = null;
+  domains = [];
   if (u) {
-    unwatch = watchSession(
+    unwatch = watchUser(
       u.uid,
-      (s) => {
-        session = s;
+      (d) => {
+        session = d.session;
+        domains = d.domains;
         render();
+        renderSites();
       },
       showError,
     );

@@ -40,7 +40,7 @@ class DarkActivity : ComponentActivity() {
             val state = SessionState.of(snap.session, now)
             if (state is SessionState.Active) {
                 TotalityTheme(dark = true) {
-                    DarkScreen(state, snap.allowedPackages, snap.error, onEndEarly = Store::endEarly)
+                    DarkScreen(state, snap.allowedPackages, snap.domains, snap.error, onEndEarly = Store::endEarly)
                 }
             } else {
                 LaunchedEffect(Unit) { finish() }

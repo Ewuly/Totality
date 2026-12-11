@@ -59,13 +59,16 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import app.totality.Browsers
 import app.totality.Durations
+import app.totality.Sites
 import app.totality.SessionFormat
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.drop
@@ -196,6 +199,7 @@ private fun Step(n: Int, text: String) {
 fun IdleScreen(
     email: String?,
     allowedCount: Int,
+    siteCount: Int,
     error: String?,
     onStart: (Int) -> Unit,
     onEditAllowList: () -> Unit,
@@ -257,7 +261,10 @@ fun IdleScreen(
         ) {
             Text("Still on during a session", style = Label, modifier = Modifier.weight(1f))
             Text(
-                if (allowedCount == 0) "Phone only" else "Phone + $allowedCount",
+                buildString {
+                    append(if (allowedCount == 0) "Phone" else "Phone + $allowedCount")
+                    append(if (siteCount == 0) " · no web" else " · $siteCount site${if (siteCount > 1) "s" else ""}")
+                },
                 style = Label.copy(color = Brand.Muted),
             )
         }
@@ -322,39 +329,104 @@ private fun CustomChip(state: TextFieldState) {
 
 private class AppEntry(val pkg: String, val label: String, val icon: Drawable?)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun AllowListScreen(initial: Set<String>, onSave: (Set<String>) -> Unit, onCancel: () -> Unit) {
+fun AllowListScreen(
+    initialApps: Set<String>,
+    initialDomains: List<String>,
+    onSave: (apps: Set<String>, domains: List<String>) -> Unit,
+    onCancel: () -> Unit,
+) {
     val context = LocalContext.current
-    var picked by remember { mutableStateOf(initial) }
+    var picked by remember { mutableStateOf(initialApps) }
+    var domains by remember { mutableStateOf(initialDomains) }
+    val siteInput = rememberTextFieldState()
+    var siteError by remember { mutableStateOf<String?>(null) }
+    // Browsers follow the sites list, not the app list.
     val apps by produceState<List<AppEntry>?>(null) {
         value = withContext(Dispatchers.IO) {
-            val pm = context.packageManager
+            val browsers = Browsers.installed(context)
             val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-            pm.queryIntentActivities(launcher, 0)
+            context.packageManager.queryIntentActivities(launcher, 0)
                 .map { it.activityInfo.packageName }
                 .distinct()
-                .filter { it != context.packageName }
+                .filter { it != context.packageName && it !in browsers }
                 .map { AppEntry(it, context.labelOf(it), context.iconOf(it)) }
                 .sortedBy { it.label.lowercase() }
         }
+    }
+
+    fun addSite() {
+        val d = Sites.normalizeDomain(siteInput.text.toString())
+        if (d == null) {
+            siteError = "That isn't a site. Try something like docs.google.com."
+            return
+        }
+        siteError = null
+        siteInput.clearText()
+        domains = Sites.cleanDomains(domains + d)
     }
 
     Page {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             TextLink("Cancel", onCancel)
             Spacer(Modifier.weight(1f))
-            TextLink("Save", { onSave(picked) })
+            TextLink("Save", { onSave(picked, domains) })
         }
         Spacer(Modifier.height(16.dp))
         Text("Still on during a session", style = H1.copy(fontSize = 24.sp, lineHeight = 28.sp))
         Spacer(Modifier.height(8.dp))
-        Text("Calls and the keyboard always work. Pick the few apps you need, like maps or a music player.", style = Muted)
+        Text("Calls and the keyboard always work. Pick the few apps and sites you need.", style = Muted)
         Spacer(Modifier.height(16.dp))
-        val list = apps
-        if (list == null) {
-            Text("Loading apps…", style = Muted)
-        } else {
-            LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+        LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
+            item(key = "sites") {
+                Column(Modifier.fillMaxWidth().padding(bottom = 20.dp)) {
+                    Text("Sites", style = Label.copy(fontFamily = Fonts.Heading, fontSize = 18.sp))
+                    Text(
+                        "Browsers only open these. Leave it empty for no web at all. " +
+                            "Works in Chrome, Samsung Internet, Firefox, Edge, Brave and DuckDuckGo; other browsers stay off.",
+                        Modifier.padding(top = 4.dp, bottom = 12.dp),
+                        style = Muted.copy(textAlign = TextAlign.Start),
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        domains.forEach { d -> SiteChip(d) { domains = domains - d } }
+                    }
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicTextField(
+                            siteInput,
+                            Modifier
+                                .weight(1f)
+                                .border(1.dp, Brand.Umbra, CircleShape)
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .semantics { contentDescription = "Add a site" },
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            textStyle = Label,
+                            cursorBrush = SolidColor(Brand.Umbra),
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                            onKeyboardAction = { addSite() },
+                            decorator = { inner ->
+                                Box {
+                                    if (siteInput.text.isEmpty()) Text("docs.google.com", style = Label.copy(color = Brand.Muted))
+                                    inner()
+                                }
+                            },
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Chip("Add", selected = false, onClick = ::addSite)
+                    }
+                    siteError?.let { Text(it, Modifier.padding(top = 8.dp), style = Muted.copy(color = Brand.Umbra, textAlign = TextAlign.Start)) }
+                }
+            }
+            item(key = "apps-title") {
+                Text("Apps", Modifier.padding(bottom = 4.dp), style = Label.copy(fontFamily = Fonts.Heading, fontSize = 18.sp))
+            }
+            val list = apps
+            if (list == null) {
+                item(key = "loading") { Text("Loading apps…", style = Muted) }
+            } else {
                 items(list, key = { it.pkg }) { app ->
                     val on = app.pkg in picked
                     Row(
@@ -377,5 +449,27 @@ fun AllowListScreen(initial: Set<String>, onSave: (Set<String>) -> Unit, onCance
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun SiteChip(domain: String, onRemove: () -> Unit) {
+    Row(
+        Modifier
+            .clip(CircleShape)
+            .border(1.dp, Brand.Umbra, CircleShape)
+            .padding(start = 14.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(domain, style = Label)
+        Text(
+            "×",
+            Modifier
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onRemove)
+                .semantics { contentDescription = "Remove $domain" }
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            style = Label.copy(color = Brand.Muted, fontSize = 18.sp),
+        )
     }
 }

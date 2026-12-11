@@ -2,9 +2,11 @@ package app.totality.ui
 
 import android.content.Context
 import android.content.Intent
+import androidx.core.net.toUri
 import android.graphics.drawable.Drawable
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -33,6 +35,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.graphics.drawable.toBitmap
+import app.totality.Browsers
 import app.totality.Policy
 import app.totality.SessionFormat
 import app.totality.SessionState
@@ -45,6 +48,7 @@ import app.totality.SessionState
 fun DarkScreen(
     state: SessionState.Active,
     allowedPackages: List<String>,
+    domains: List<String>,
     error: String?,
     onEndEarly: () -> Unit,
 ) {
@@ -72,6 +76,7 @@ fun DarkScreen(
 
         Spacer(Modifier.height(40.dp))
         StillOn(context, allowedPackages)
+        SitesOn(context, domains)
 
         Spacer(Modifier.height(36.dp))
         HoldToEnd(onEndEarly)
@@ -122,6 +127,35 @@ private fun StillOn(context: Context, allowedPackages: List<String>) {
                     maxLines = 1,
                 )
             }
+        }
+    }
+}
+
+/** The allowed sites, opened in a browser Totality can check. */
+@Composable
+private fun SitesOn(context: Context, domains: List<String>) {
+    if (domains.isEmpty()) return
+    val browser = remember { Browsers.preferred(context) } ?: return
+    Row(
+        Modifier.padding(top = 20.dp).horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        domains.forEach { d ->
+            Text(
+                d,
+                Modifier
+                    .clip(CircleShape)
+                    .border(1.dp, Brand.Penumbra, CircleShape)
+                    .clickable {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, "https://$d/".toUri())
+                                .setPackage(browser)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        )
+                    }
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                style = TextStyle(fontFamily = Fonts.Body, fontSize = 13.sp, color = Brand.Corona),
+            )
         }
     }
 }

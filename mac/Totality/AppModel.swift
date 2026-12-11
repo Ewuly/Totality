@@ -12,6 +12,7 @@ final class AppModel: ObservableObject {
     // Shared state (from Firestore)
     @Published private(set) var session: Session?
     @Published private(set) var allowedMacApps: [String] = []
+    @Published private(set) var allowedDomains: [String] = []
 
     // Local
     @Published private(set) var now = Date()
@@ -28,6 +29,7 @@ final class AppModel: ObservableObject {
     private let cloud = Cloud()
     private let blocker = Blocker()
     private let overlay = DarkOverlay()
+    private let siteGuard = SiteGuard()
     private let mainWindow = MainWindowController()
     private var ticker: AnyCancellable?
 
@@ -40,6 +42,7 @@ final class AppModel: ObservableObject {
         } else {
             errorMessage = Cloud.CloudError.missingConfig.localizedDescription
         }
+        siteGuard.onProblem = { [weak self] message in self?.errorMessage = message }
         // Every second: refresh the countdown and re-apply the block. The end time is
         // known from the start, so the block lifts on time even with no network.
         ticker = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -86,12 +89,14 @@ final class AppModel: ObservableObject {
         guard let uid else {
             session = nil
             allowedMacApps = []
+            allowedDomains = []
             return enforce()
         }
         cloud.watch(uid: uid, onChange: { [weak self] snap in
             Task { @MainActor in
                 self?.session = snap.session
                 self?.allowedMacApps = snap.allowedMacApps
+                self?.allowedDomains = snap.allowedDomains
                 self?.enforce()
             }
         }, onError: { [weak self] error in
@@ -140,19 +145,42 @@ final class AppModel: ObservableObject {
         write { try await $0.setAllowedMacApps(uid: uid, bundleIDs: ids) }
     }
 
+    /// Adds a site from what the user typed. False if it isn't a website address.
+    @discardableResult
+    func allowSite(_ input: String) -> Bool {
+        guard let uid, !state.isActive, let domain = Sites.normalizeDomain(input) else { return false }
+        guard !allowedDomains.contains(domain) else { return true }
+        let domains = Sites.cleanDomains(allowedDomains + [domain])
+        write { try await $0.setAllowedDomains(uid: uid, domains: domains) }
+        return true
+    }
+
+    func disallowSite(_ domain: String) {
+        guard let uid, !state.isActive else { return }
+        let domains = allowedDomains.filter { $0 != domain }
+        write { try await $0.setAllowedDomains(uid: uid, domains: domains) }
+    }
+
     // MARK: Enforcement — runs every second and on every change
 
-    /// With nothing allowed, the whole Mac goes dark. With an allow-list,
-    /// the screen stays usable for those apps and everything else is kept away.
-    var coversScreens: Bool { allowedMacApps.isEmpty }
+    /// With no app and no site allowed, the whole Mac goes dark. Otherwise the screen
+    /// stays usable for the allowed apps, browsers only show the allowed sites,
+    /// and everything else is kept away.
+    var coversScreens: Bool { allowedMacApps.isEmpty && allowedDomains.isEmpty }
 
     private func enforce() {
         if state.isActive {
-            blocker.activate(allowing: allowedMacApps)
-            if coversScreens { overlay.show(model: self) } else { overlay.hide() }
+            blocker.activate(allowing: allowedMacApps, browsers: !allowedDomains.isEmpty)
+            if coversScreens {
+                overlay.show(model: self)
+            } else {
+                overlay.hide()
+                siteGuard.check(domains: allowedDomains, projectID: Cloud.projectID)
+            }
         } else {
             blocker.deactivate()
             overlay.hide()
+            siteGuard.reset()
         }
     }
 
